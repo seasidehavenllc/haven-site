@@ -1,0 +1,62 @@
+# Builds the Haven website from the private repo and publishes it on the gh-pages branch of this public repo,
+# which GitHub Pages serves at sales.seasidehavenllc.com. Only the built files are published.
+# Secret: HAVEN_READ_TOKEN. Variables: HAVEN_API_URL, NEXT_PUBLIC_GOOGLE_CLIENT_ID, NEXT_PUBLIC_APPLE_SERVICES_ID,
+# NEXT_PUBLIC_APPLE_REDIRECT_URI (leave HAVEN_API_URL unset for the labelled demo).
+name: Deploy website
+
+on:
+  repository_dispatch:
+    types: [web-deploy]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: web
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: seasidehavenllc/haven
+          ref: ${{ github.event.client_payload.sha || 'main' }}
+          token: ${{ secrets.HAVEN_READ_TOKEN }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @haven/web...
+      - name: Build static site
+        working-directory: apps/web
+        env:
+          STATIC_EXPORT: "1"
+          NEXT_PUBLIC_DEMO: ${{ vars.HAVEN_API_URL == '' && '1' || '0' }}
+          NEXT_PUBLIC_API_URL: ${{ vars.HAVEN_API_URL }}
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
+          NEXT_PUBLIC_APPLE_SERVICES_ID: ${{ vars.NEXT_PUBLIC_APPLE_SERVICES_ID }}
+          NEXT_PUBLIC_APPLE_REDIRECT_URI: ${{ vars.NEXT_PUBLIC_APPLE_REDIRECT_URI }}
+        run: |
+          pnpm exec next build
+          # Only the built website goes public: no source maps or notes.
+          find out -type f \( -name '*.map' -o -name '*.md' \) -delete
+          touch out/.nojekyll
+          test -f out/CNAME
+      - name: Publish to the gh-pages branch
+        working-directory: apps/web/out
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A fresh single commit each time, so the branch holds only the current files.
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Update site"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages

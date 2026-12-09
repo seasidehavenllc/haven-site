@@ -1,0 +1,18 @@
+# Pings the API so Render's free plan doesn't put it to sleep (UptimeRobot also does this every 5 minutes).
+# Lives in this public repo so it doesn't use the private repo's Actions minutes. Variable: HAVEN_API_URL.
+name: Keep the API awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    if: ${{ vars.HAVEN_API_URL != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: url="${{ vars.HAVEN_API_URL }}"; curl --fail --silent --show-error --max-time 90 --retry 2 "${url%/}/health"
