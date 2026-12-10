@@ -78,6 +78,7 @@ jobs:
         run: |
           # This repo's logs are public, so the full build log is kept off the page; only its last lines show on failure.
           if ! eas build --platform android --profile production --non-interactive --local --output "$RUNNER_TEMP/Haven.aab" > "$RUNNER_TEMP/build.log" 2>&1; then
+            grep -A 25 "What went wrong" "$RUNNER_TEMP/build.log" | head -n 60 || true
             tail -n 40 "$RUNNER_TEMP/build.log"
             exit 1
           fi
