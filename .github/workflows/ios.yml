@@ -35,7 +35,9 @@ concurrency:
 jobs:
   build:
     # A Mac is needed to build an iPhone app here; Expo's servers only need a small Linux machine to start the build.
-    runs-on: ${{ (inputs.where || 'github') == 'github' && 'macos-26' || 'ubuntu-latest' }}
+    # xcode-27 is GitHub's Mac with Xcode 27 (iOS 27 SDK). From April 2027 Apple only accepts iPhone apps built with it;
+    # the older macos-26 Mac only has Xcode 26.
+    runs-on: ${{ (inputs.where || 'github') == 'github' && 'xcode-27' || 'ubuntu-latest' }}
     timeout-minutes: 90
     env:
       WHERE: ${{ inputs.where || 'github' }}
